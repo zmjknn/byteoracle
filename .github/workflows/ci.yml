@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install MoonBit
@@ -28,7 +28,8 @@ jobs:
           moon check --deny-warn
           moon build
           moon info
-          git diff --exit-code -- '*.mbti'
+          # rc2 and rc3 emit different generator banners. Compare every API declaration.
+          git diff --exit-code -I"^// Generated (using .moon info.|file), DON'T EDIT IT$" -- '*.mbti'
       - name: Test all backends in debug mode
         run: moon test --target all
       - name: Test all backends in release mode
