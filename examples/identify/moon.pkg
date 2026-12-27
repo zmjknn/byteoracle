@@ -1,0 +1,5 @@
+import {
+  "zmjknn/byteoracle",
+}
+
+pkgtype(kind: "executable")

@@ -6,7 +6,11 @@ import {
 }
 
 // Values
+pub fn builtin() -> Engine
+
 pub fn compile(String) -> Engine raise RuleError
+
+pub let signatures : String
 
 // Errors
 #derive(@debug.Debug)

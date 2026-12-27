@@ -41,7 +41,7 @@ fn compare_at(
   flags : String,
 ) -> (Int32, Int32)? {
   let optional = flags.contains_any(chars="bw")
-  let compact = flags.contains("W")
+  let compact = flags.contains_any(chars="WB")
   let lower = flags.contains("c")
   let upper = flags.contains("C")
   let mut p = pos
