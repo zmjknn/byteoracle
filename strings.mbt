@@ -135,23 +135,22 @@ fn Pattern::read(
     }
     finish = end
   } else if self.encoding is Search(_) {
-    let mut found = false
-    let mut cursor = start
-    while cursor < limit {
-      if compare_at(data, cursor, limit, needle, 1, false, self.flags)
-        is Some((cmp, next)) &&
-        relation(cmp, if op == '!' { '=' } else { op }) {
-        found = true
-        start = cursor
+    match self.search(data, start, limit, op) {
+      Some((at, next)) => {
+        if op == '!' {
+          return None
+        }
+        start = at
         end = next
-        break
+        finish = next
       }
-      cursor += 1
+      None => {
+        if op != '!' {
+          return None
+        }
+        finish = limit
+      }
     }
-    if found == (op == '!') {
-      return None
-    }
-    finish = if found { end } else { limit }
   } else {
     guard compare_at(data, start, limit, needle, stride, big, self.flags)
       is Some((cmp, next)) &&
@@ -175,4 +174,29 @@ fn Pattern::read(
       text=if self.flags.contains("T") { raw.trim().to_owned() } else { raw },
     ),
   )
+}
+
+///|
+/// Keep the byte window on a view, even for an unbounded literal search.
+fn Pattern::search(
+  self : Pattern,
+  data : Bytes,
+  start : Int32,
+  limit : Int32,
+  op : Char,
+) -> (Int32, Int32)? {
+  let relation_op = if op == '!' { '=' } else { op }
+  if relation_op == '=' && !self.flags.contains_any(chars="cCbBwW") {
+    return data[start:limit]
+      .find(self.bytes)
+      .map(i => (start + i, start + i + self.bytes.length()))
+  }
+  for cursor in start..<limit {
+    if compare_at(data, cursor, limit, self.bytes, 1, false, self.flags)
+      is Some((cmp, next)) &&
+      relation(cmp, relation_op) {
+      return Some((cursor, next))
+    }
+  }
+  None
 }

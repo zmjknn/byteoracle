@@ -36,6 +36,7 @@ fn frame(
 ///|
 priv struct Output {
   message : StringBuilder
+  mut leaf : Bool
   mut mime : String?
   mut extensions : Array[String]
   mut apple : String?
@@ -43,6 +44,9 @@ priv struct Output {
 
 ///|
 fn Output::emit(self : Output, rule : Rule, v : Value) -> Unit {
+  if rule.children.is_empty() && !(rule.kind is Clear) {
+    self.leaf = true
+  }
   if rule.mime is Some(_) {
     self.mime = rule.mime
   }
@@ -102,6 +106,7 @@ fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
   let stack = [first]
   let out : Output = {
     message: StringBuilder(),
+    leaf: false,
     mime: None,
     extensions: [],
     apple: None,
@@ -146,7 +151,16 @@ fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
       accept(stack, f, out, r, v)
     }
   }
-  guard first.any else { return None }
+  guard first.any &&
+    (
+      out.leaf ||
+      !out.message.is_empty() ||
+      out.mime is Some(_) ||
+      out.apple is Some(_) ||
+      !out.extensions.is_empty()
+    ) else {
+    return None
+  }
   let rule = self.nodes[root]
   Some({
     description: out.message.to_string(),
@@ -174,12 +188,7 @@ pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
     }
     if self.evaluate(root, data) is Some(hit) {
       matched = true
-      if !hit.description.is_empty() ||
-        hit.mime is Some(_) ||
-        hit.apple is Some(_) ||
-        !hit.extensions.is_empty() {
-        hits.push(hit)
-      }
+      hits.push(hit)
     }
   }
   hits.sort_by((a, b) => {

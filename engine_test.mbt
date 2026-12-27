@@ -171,3 +171,32 @@ test "deep continuations use an explicit stack" {
   s.write_string(">".repeat(1024) + "0 byte x bottom")
   assert_eq(describe(s.to_string(), b"x"), "bottom")
 }
+
+///|
+test "a silent leaf is a hit, a failed container discriminator is not" {
+  assert_true(@byteoracle.compile("0 byte x").identify(b"A") is Some(_))
+  assert_true(
+    @byteoracle.compile("0 string RIFF\n>8 string WAVE audio").identify(b"RIFF")
+    is None,
+  )
+  assert_true(@byteoracle.compile("0 byte x").identify(b"") is None)
+}
+
+///|
+test "large literal window uses byte boundaries" {
+  let payload = b"a".repeat(65536) + b"mark!"
+  assert_eq(describe("0 search/65540 mark ok\n>&0 byte x %c", payload), "ok !")
+  assert_eq(describe("0 search/65539 mark no", payload), "")
+  assert_eq(describe("0 pstring/B a\\ b no", b"\x04a  b"), "")
+}
+
+///|
+test "all one-byte pointer and length values on bounded input" {
+  let rule = @byteoracle.compile("(0.b) byte x %u")
+  let prefixed = @byteoracle.compile("0 pstring x %s")
+  for n in 0..<256 {
+    let sample = Bytes::from_array([n.to_byte(), 65, 66])
+    assert_eq(rule.identify(sample) is Some(_), n < 3)
+    assert_eq(prefixed.identify(sample) is Some(_), n <= 2)
+  }
+}

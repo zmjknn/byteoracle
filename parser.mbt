@@ -56,6 +56,10 @@ fn pattern(
     "lestring16" => Wide(false)
     _ => Literal
   }
+  // B is the prefix width for Pascal strings, not a whitespace flag.
+  if base == "pstring" {
+    flags = flags.replace_all(old="B", new="")
+  }
   { encoding, flags, bytes: unescape(raw, line), }
 }
 
