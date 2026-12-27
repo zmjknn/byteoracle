@@ -19,12 +19,12 @@ pub struct Hit {
 
 ///|
 /// Reusable compiled database. Each evaluation owns its cursor and output.
-pub struct Engine {
-  priv source : String
-  priv nodes : Array[Rule]
-  priv roots : Array[Int32]
-  priv names : Map[String, Int32]
-  priv text_fallback : Bool
+struct Engine {
+  source : String
+  nodes : Array[Rule]
+  roots : Array[Int32]
+  names : Map[String, Int32]
+  text_fallback : Bool
 }
 
 ///|

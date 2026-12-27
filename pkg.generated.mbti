@@ -19,9 +19,7 @@ pub(all) suberror RuleError {
 }
 
 // Types and methods
-pub struct Engine {
-  // private fields
-}
+type Engine
 pub fn Engine::all(Self, Bytes) -> Array[Hit]
 pub fn Engine::append(Self, String) -> Self raise RuleError
 pub fn Engine::identify(Self, Bytes) -> Hit?
