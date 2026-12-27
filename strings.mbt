@@ -1,0 +1,178 @@
+///|
+fn space(n : Int32) -> Bool {
+  n == 32 || (n >= 9 && n <= 13)
+}
+
+///|
+fn plain_text(data : Bytes) -> Bool {
+  if data.is_empty() {
+    return false
+  }
+  for b in data {
+    if (b < 32 && !space(b.to_int())) || b == 127 {
+      return false
+    }
+  }
+  ignore(@utf8.decode(data)) catch {
+    _ => return false
+  }
+  true
+}
+
+///|
+fn unit_at(data : Bytes, pos : Int32, stride : Int32, big : Bool) -> Int32 {
+  if stride == 1 {
+    data[pos].to_int()
+  } else {
+    read_word(data, pos, 2, big).to_int()
+  }
+}
+
+///|
+/// Compare without allocating substrings at each proposed search position.
+/// Both cursors advance in code units. The returned position is in bytes.
+fn compare_at(
+  data : Bytes,
+  pos : Int32,
+  limit : Int32,
+  needle : Bytes,
+  stride : Int32,
+  big : Bool,
+  flags : String,
+) -> (Int32, Int32)? {
+  let optional = flags.contains_any(chars="bw")
+  let compact = flags.contains("W")
+  let lower = flags.contains("c")
+  let upper = flags.contains("C")
+  let mut p = pos
+  let mut i = 0
+  let mut cmp = 0
+  while i < needle.length() {
+    let expected = unit_at(needle, i, stride, big)
+    if space(expected) && (optional || compact) {
+      let start = i
+      while i < needle.length() && space(unit_at(needle, i, stride, big)) {
+        i += stride
+      }
+      let from = p
+      while limit - p >= stride && space(unit_at(data, p, stride, big)) {
+        p += stride
+      }
+      if !optional && p - from < i - start {
+        return None
+      }
+      continue
+    }
+    guard limit - p >= stride else { return None }
+    let actual = unit_at(data, p, stride, big)
+    let folded = (
+        (lower || upper) &&
+        expected >= 65 &&
+        expected <= 90 &&
+        actual == expected + 32
+      ) ||
+      (lower && expected >= 97 && expected <= 122 && actual == expected - 32)
+    if cmp == 0 && !folded {
+      cmp = actual - expected
+    }
+    i += stride
+    p += stride
+  }
+  Some((cmp, p))
+}
+
+///|
+fn Pattern::read(
+  self : Pattern,
+  data : Bytes,
+  pos : Int32,
+  flip : Bool,
+  op : Char,
+) -> Value? {
+  guard pos < data.length() else { return None }
+  if self.flags.contains("t") && !plain_text(data) {
+    return None
+  }
+  let mut start = pos
+  let mut limit = data.length()
+  let mut stride = 1
+  let mut big = false
+  let mut needle = self.bytes
+  match self.encoding {
+    Pascal(size, be, includes) => {
+      guard limit - start >= size else { return None }
+      let n = read_word(data, start, size, be != flip) -
+        (if includes { size.to_int64() } else { 0L })
+      start += size
+      if n < 0 || n > (limit - start).to_int64() {
+        return None
+      }
+      limit = start + n.to_int()
+    }
+    Wide(be) => {
+      stride = 2
+      big = be != flip
+      needle = @utf16.encode(
+        @utf8.decode_lossy(needle),
+        endianness=if big { Big } else { Little },
+      )
+    }
+    Search(n) => limit = start + n.min(limit - start)
+    Literal => ()
+  }
+  let mut end = start
+  let mut finish = start
+  if op == 'x' {
+    if self.encoding is Pascal(_, _, _) {
+      end = limit
+    } else {
+      if limit - start < stride {
+        return None
+      }
+      while limit - end >= stride && unit_at(data, end, stride, big) != 0 {
+        end += stride
+      }
+    }
+    finish = end
+  } else if self.encoding is Search(_) {
+    let mut found = false
+    let mut cursor = start
+    while cursor < limit {
+      if compare_at(data, cursor, limit, needle, 1, false, self.flags)
+        is Some((cmp, next)) &&
+        relation(cmp, if op == '!' { '=' } else { op }) {
+        found = true
+        start = cursor
+        end = next
+        break
+      }
+      cursor += 1
+    }
+    if found == (op == '!') {
+      return None
+    }
+    finish = if found { end } else { limit }
+  } else {
+    guard compare_at(data, start, limit, needle, stride, big, self.flags)
+      is Some((cmp, next)) &&
+      relation(cmp, op) else {
+      return None
+    }
+    end = next
+    finish = if self.encoding is Pascal(_, _, _) { limit } else { end }
+  }
+  let raw = if stride == 2 {
+    @utf16.decode_lossy(
+      data[start:end],
+      endianness=if big { Big } else { Little },
+    )
+  } else {
+    @utf8.decode_lossy(data[start:end])
+  }
+  Some(
+    value(
+      finish,
+      text=if self.flags.contains("T") { raw.trim().to_owned() } else { raw },
+    ),
+  )
+}

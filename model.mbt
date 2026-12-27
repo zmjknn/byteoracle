@@ -1,0 +1,98 @@
+///|
+/// A syntax error or unresolved reference. Lines are numbered from one.
+#derive(Debug)
+pub(all) suberror RuleError {
+  Invalid(Int32, String)
+}
+
+///|
+/// One top-level match, including annotations contributed by continuations.
+#derive(Debug, Eq)
+pub struct Hit {
+  description : String
+  mime : String?
+  extensions : Array[String]
+  apple : String?
+  strength : Int32
+  line : Int32
+}
+
+///|
+/// Reusable compiled database. Each evaluation owns its cursor and output.
+pub struct Engine {
+  priv source : String
+  priv nodes : Array[Rule]
+  priv roots : Array[Int32]
+  priv names : Map[String, Int32]
+  priv text_fallback : Bool
+}
+
+///|
+priv struct Offset {
+  relative : Bool
+  at : Int32
+  pointer : Char?
+  signed : Bool
+  inner_relative : Bool
+  delta : Int32
+}
+
+///|
+#derive(Eq)
+priv enum Scalar {
+  Integer
+  Real
+  Date
+  Synch
+}
+
+///|
+priv struct Number {
+  kind : Scalar
+  size : Int32
+  big : Bool
+  unsigned : Bool
+  modifier : Char
+  operand : Int64
+  expected : Int64
+  real : Double
+}
+
+///|
+priv enum Encoding {
+  Literal
+  Pascal(Int32, Bool, Bool)
+  Wide(Bool)
+  Search(Int32)
+}
+
+///|
+priv struct Pattern {
+  encoding : Encoding
+  flags : String
+  bytes : Bytes
+}
+
+///|
+priv enum Test {
+  Numeric(Number)
+  Text(Pattern)
+  Fallback
+  Clear
+  Name(String)
+  Use(String, Bool)
+}
+
+///|
+priv struct Rule {
+  line : Int32
+  offset : Offset
+  kind : Test
+  op : Char
+  message : String
+  children : Array[Int32]
+  mut mime : String?
+  mut extensions : Array[String]
+  mut apple : String?
+  mut factor : (Char, Int32)?
+}

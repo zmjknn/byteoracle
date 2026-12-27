@@ -1,0 +1,214 @@
+///|
+/// One sibling list. Each call creates its own offset base and default state.
+priv struct Frame {
+  ids : Array[Int32]
+  base : Int32
+  prev : Int32
+  flip : Bool
+  caller : Rule?
+  mut next : Int32
+  mut matched : Bool
+  mut any : Bool
+  mut finish : Int32
+}
+
+///|
+fn frame(
+  ids : Array[Int32],
+  base : Int32,
+  prev : Int32,
+  flip : Bool,
+  caller~ : Rule? = None,
+) -> Frame {
+  {
+    ids,
+    base,
+    prev,
+    flip,
+    caller,
+    next: 0,
+    matched: false,
+    any: false,
+    finish: prev,
+  }
+}
+
+///|
+priv struct Output {
+  message : StringBuilder
+  mut mime : String?
+  mut extensions : Array[String]
+  mut apple : String?
+}
+
+///|
+fn Output::emit(self : Output, rule : Rule, v : Value) -> Unit {
+  if rule.mime is Some(_) {
+    self.mime = rule.mime
+  }
+  if rule.apple is Some(_) {
+    self.apple = rule.apple
+  }
+  if !rule.extensions.is_empty() {
+    self.extensions = rule.extensions.copy()
+  }
+  if rule.message.is_empty() {
+    return
+  }
+  let tight = rule.message.has_prefix("\\b")
+  let msg = render(
+    if tight {
+      rule.message[2:].to_owned()
+    } else {
+      rule.message
+    },
+    v,
+  )
+  if msg.is_empty() {
+    return
+  }
+  if !tight && !self.message.is_empty() {
+    self.message.write_char(' ')
+  }
+  self.message.write_string(msg)
+}
+
+///|
+fn accept(
+  stack : Array[Frame],
+  f : Frame,
+  out : Output,
+  r : Rule,
+  v : Value,
+) -> Unit {
+  if r.kind is Clear {
+    f.matched = false
+  } else {
+    f.matched = true
+    f.any = true
+    f.finish = v.finish
+  }
+  out.emit(r, v)
+  if !r.children.is_empty() {
+    stack.push(frame(r.children, f.base, v.finish, f.flip))
+  }
+}
+
+///|
+/// Iterative depth-first traversal keeps deep continuation trees off the
+/// host stack. A named group returns to the caller before its continuations.
+fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
+  let first = frame([root], 0, 0, false)
+  let stack = [first]
+  let out : Output = {
+    message: StringBuilder(),
+    mime: None,
+    extensions: [],
+    apple: None,
+  }
+  while !stack.is_empty() {
+    let f = stack[stack.length() - 1]
+    if f.next == f.ids.length() {
+      ignore(stack.pop())
+      if f.caller is Some(call) && f.any {
+        accept(stack, stack[stack.length() - 1], out, call, value(f.finish))
+      }
+      continue
+    }
+    let r = self.nodes[f.ids[f.next]]
+    f.next += 1
+    if r.kind is Fallback && f.matched {
+      continue
+    }
+    guard r.offset.resolve(data, f.base, f.prev, f.flip) is Some(pos) else {
+      continue
+    }
+    let result = match r.kind {
+      Name(_) => None
+      Use(label, invert) => {
+        let idx = self.names[label]
+        stack.push(
+          frame(
+            self.nodes[idx].children,
+            pos,
+            pos,
+            f.flip != invert,
+            caller=Some(r),
+          ),
+        )
+        continue
+      }
+      Fallback | Clear => Some(value(pos))
+      Numeric(n) => n.read(data, pos, f.flip, r.op)
+      Text(p) => p.read(data, pos, f.flip, r.op)
+    }
+    if result is Some(v) {
+      accept(stack, f, out, r, v)
+    }
+  }
+  guard first.any else { return None }
+  let rule = self.nodes[root]
+  Some({
+    description: out.message.to_string(),
+    mime: out.mime,
+    extensions: out.extensions,
+    apple: out.apple,
+    strength: rule.score(),
+    line: rule.line,
+  })
+}
+
+///|
+/// All reported top-level matches, descending by strength, then source order.
+pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
+  let hits : Array[Hit] = []
+  let mut matched = false
+  for root in self.roots {
+    let r = self.nodes[root]
+    if r.kind is Clear {
+      matched = false
+      continue
+    }
+    if r.kind is Fallback && matched {
+      continue
+    }
+    if self.evaluate(root, data) is Some(hit) {
+      matched = true
+      if !hit.description.is_empty() ||
+        hit.mime is Some(_) ||
+        hit.apple is Some(_) ||
+        !hit.extensions.is_empty() {
+        hits.push(hit)
+      }
+    }
+  }
+  hits.sort_by((a, b) => {
+    if a.strength == b.strength {
+      a.line.compare(b.line)
+    } else {
+      b.strength.compare(a.strength)
+    }
+  })
+  if self.text_fallback && hits.is_empty() && plain_text(data) {
+    let ascii = data.iter().all(b => b < 128)
+    hits.push({
+      description: if ascii {
+        "ASCII text"
+      } else {
+        "UTF-8 text"
+      },
+      mime: Some("text/plain"),
+      extensions: ["txt"],
+      apple: None,
+      strength: 1,
+      line: 0,
+    })
+  }
+  hits
+}
+
+///|
+/// The strongest reported match, or None when no rule applies.
+pub fn Engine::identify(self : Engine, data : Bytes) -> Hit? {
+  self.all(data).get(0)
+}

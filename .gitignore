@@ -1,0 +1,9 @@
+_build/
+target/
+.mooncakes/
+*.mgc
+notes/
+drafts/
+.local/
+.scratch/
+.vscode/
