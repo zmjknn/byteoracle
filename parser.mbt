@@ -8,19 +8,29 @@ fn pattern(
   let base = parts[0]
   let mut flags = ""
   let mut limit = 2147483647
+  let mut bounded = false
   for i in 1..<parts.length() {
     let part = parts[i]
     if part.is_empty() {
       raise Invalid(line, "empty string modifier")
     }
-    if base == "search" && part[0] >= 48 && part[0] <= 57 {
+    if (base == "search" || base == "string") && part[0] >= 48 && part[0] <= 57 {
       let mut end = 0
       while end < part.length() && part[end] >= 48 && part[end] <= 57 {
         end += 1
       }
-      limit = position(part[:end], line)
-      if limit <= 0 {
+      if bounded {
+        raise Invalid(line, "multiple string bounds")
+      }
+      bounded = true
+      let n = @string.parse_int(part[:end], radix=10) catch {
+        _ => raise Invalid(line, "invalid string bound")
+      }
+      if n < 0 || (base == "search" && n == 0) {
         raise Invalid(line, "invalid search range")
+      }
+      if n > 0 {
+        limit = n
       }
       flags += part[end:].to_owned()
     } else {
@@ -54,7 +64,7 @@ fn pattern(
     }
     "bestring16" => Wide(true)
     "lestring16" => Wide(false)
-    _ => Literal
+    _ => Literal(limit)
   }
   // B is the prefix width for Pascal strings, not a whitespace flag.
   if base == "pstring" {

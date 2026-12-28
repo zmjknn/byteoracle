@@ -118,7 +118,7 @@ fn Pattern::read(
       )
     }
     Search(n) => limit = start + n.min(limit - start)
-    Literal => ()
+    Literal(width) => if op == 'x' { limit = start + width.min(limit - start) }
   }
   let mut end = start
   let mut finish = start

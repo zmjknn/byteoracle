@@ -63,7 +63,7 @@ priv struct Number {
 
 ///|
 priv enum Encoding {
-  Literal
+  Literal(Int32)
   Pascal(Int32, Bool, Bool)
   Wide(Bool)
   Search(Int32)

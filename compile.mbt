@@ -108,7 +108,7 @@ fn Rule::score(self : Rule) -> Int32 {
     Text(p) => {
       let len = p.bytes.length()
       match p.encoding {
-        Literal => len * 10
+        Literal(_) => len * 10
         Pascal(size, _, _) => (len + size) * 10
         Wide(_) => len * 5
         Search(_) => if len == 0 { 0 } else { len * (10 / len).max(1) }

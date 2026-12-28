@@ -76,3 +76,21 @@ test "UTF-16 both orders, surrogate pair, aligned end" {
     assert_eq(describe("0 \{typ} x no", b"\x00"), "")
   }
 }
+
+///|
+test "string width limits wildcard reads while literal tests keep their full pattern" {
+  assert_eq(describe("1 string/3 x %s\n>&0 byte x %c", b"-abcdef"), "abc d")
+  assert_eq(describe("0 string/0 x %s", b"abcd\x00rest"), "abcd")
+  assert_eq(describe("0 string/4T x [%s]", b" a  b"), "[a]")
+  assert_eq(describe("0 string/2 abc ok", b"abd"), "")
+  assert_eq(describe("0 search/08 abc ok", b"12345abc"), "ok")
+  for t in ["string/8/3", "search/12/3", "string/2147483648"] {
+    let bad = try {
+      ignore(@byteoracle.compile("0 \{t} x"))
+      false
+    } catch {
+      Invalid(_, _) => true
+    }
+    assert_true(bad)
+  }
+}
