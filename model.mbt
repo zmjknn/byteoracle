@@ -34,6 +34,7 @@ priv struct Offset {
   pointer : Char?
   signed : Bool
   inner_relative : Bool
+  operation : Char
   delta : Int32
 }
 

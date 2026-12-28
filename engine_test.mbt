@@ -219,3 +219,33 @@ test "bad annotations fail on the directive line without mutating the database" 
   }
   assert_eq(db.identify(b"abc").unwrap().description, "ok")
 }
+
+///|
+test "scale, mask and align indirect pointers before applying the base" {
+  for
+    (expr, addr) in [
+      ("0.b*2", 2),
+      ("0/2", 8),
+      ("0.b%5", 9),
+      ("0.b&15", 20),
+      ("0.b|4", 0),
+      ("0.b^5", 1),
+    ] {
+    let bytes = Bytes::from_array([addr.to_byte(), 0, 0, 0, 33])
+    assert_eq(describe("(\{expr}) byte 33 ok", bytes), "ok")
+  }
+  assert_eq(
+    describe("0 string X header\n>&(1.b*2) byte 33 ok", b"X\x01-!"),
+    "header ok",
+  )
+  assert_eq(describe("(0.l*2147483647) byte x no", b"\xff".repeat(8)), "")
+  for expr in ["0.l/0", "0.l%0", "0.b*-1", "0.b++2", "0.b&"] {
+    let invalid = try {
+      ignore(@byteoracle.compile("(\{expr}) byte x"))
+      false
+    } catch {
+      Invalid(_, _) => true
+    }
+    assert_true(invalid)
+  }
+}

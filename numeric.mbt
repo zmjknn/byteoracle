@@ -97,9 +97,19 @@ fn Offset::resolve(
   if ptr > 4294967295L || ptr < -4294967296L {
     return None
   }
-  let target = ptr +
-    self.delta.to_int64() +
-    (if self.relative { prev } else { base }).to_int64()
+  // ptr is limited to 32 magnitude bits. Combining with a nonnegative
+  // 31-bit scale and a 31-bit base therefore fits in signed 64 bits.
+  let operand = self.delta.to_int64()
+  let adjusted = match self.operation {
+    '*' => ptr * operand
+    '/' => ptr / operand
+    '%' => ptr % operand
+    '&' => ptr & operand
+    '|' => ptr | operand
+    '^' => ptr ^ operand
+    _ => ptr + operand
+  }
+  let target = adjusted + (if self.relative { prev } else { base }).to_int64()
   if target >= 0 && target < len.to_int64() {
     Some(target.to_int())
   } else {

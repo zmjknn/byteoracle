@@ -112,6 +112,7 @@ fn parse_offset(token : StringView, line : Int32) -> Offset raise RuleError {
       pointer: None,
       signed: false,
       inner_relative: false,
+      operation: '+',
       delta: 0,
     }
   }
@@ -125,7 +126,7 @@ fn parse_offset(token : StringView, line : Int32) -> Offset raise RuleError {
   if body.get(i) == Some(45) || body.get(i) == Some(43) {
     i += 1
   }
-  while i < body.length() && !".,+-".contains_code_unit(body[i]) {
+  while i < body.length() && !".,+-*/%&|^".contains_code_unit(body[i]) {
     i += 1
   }
   let at = position(body[from:i], line)
@@ -138,9 +139,31 @@ fn parse_offset(token : StringView, line : Int32) -> Offset raise RuleError {
     code = c
     i += 2
   }
-  if i < body.length() && body[i] != 43 && body[i] != 45 {
-    raise Invalid(line, "expected displacement sign")
+  let operation = body.get_char(i).unwrap_or('+')
+  if !"+-*/%&|^".contains_char(operation) {
+    raise Invalid(line, "invalid pointer operation")
   }
-  let delta = if i == body.length() { 0 } else { position(body[i:], line) }
-  { relative, at, pointer: Some(code), signed, inner_relative, delta, }
+  let delta = if i == body.length() {
+    0
+  } else if operation == '-' {
+    position(body[i:], line)
+  } else {
+    let operand = body[i + 1:]
+    if operand.has_prefix("+") || operand.has_prefix("-") {
+      raise Invalid(line, "invalid pointer operand")
+    }
+    position(operand, line)
+  }
+  if (operation == '/' || operation == '%') && delta == 0 {
+    raise Invalid(line, "zero pointer divisor")
+  }
+  {
+    relative,
+    at,
+    pointer: Some(code),
+    signed,
+    inner_relative,
+    operation,
+    delta,
+  }
 }
