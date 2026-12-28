@@ -200,3 +200,22 @@ test "all one-byte pointer and length values on bounded input" {
     assert_eq(prefixed.identify(sample) is Some(_), n <= 2)
   }
 }
+
+///|
+test "bad annotations fail on the directive line without mutating the database" {
+  let db = @byteoracle.compile("0 byte x ok")
+  for
+    directive in [
+      "mime png", "mime image/", "mime a/b/c", "mime /b", "ext zip//gz", "ext jpg/",
+      "apple ABC", "apple 123456789",
+    ] {
+    let line = try {
+      ignore(db.append("0 string abc new\n!:\{directive}"))
+      0
+    } catch {
+      Invalid(n, _) => n
+    }
+    assert_eq(line, 3)
+  }
+  assert_eq(db.identify(b"abc").unwrap().description, "ok")
+}

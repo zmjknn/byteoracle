@@ -215,10 +215,29 @@ fn annotate(rule : Rule, s : StringView, line : Int32) -> Unit raise RuleError {
     raise Invalid(line, "missing metadata")
   }
   match key {
-    "!:mime" => rule.mime = Some(arg.to_owned())
-    "!:ext" =>
-      rule.extensions = arg.split("/").map(x => x.to_owned()).to_array()
-    "!:apple" => rule.apple = Some(arg.to_owned())
+    "!:mime" => {
+      guard arg.split_once("/") is Some((major, minor)) &&
+        !major.is_empty() &&
+        !minor.is_empty() &&
+        !minor.contains("/") &&
+        !arg.contains_any(chars=" \t") else {
+        raise Invalid(line, "expected a MIME type/subtype")
+      }
+      rule.mime = Some(arg.to_owned())
+    }
+    "!:ext" => {
+      let extensions = arg.split("/").map(x => x.to_owned()).to_array()
+      if extensions.any(x => x.is_empty() || x.contains_any(chars=" \t")) {
+        raise Invalid(line, "invalid extension list")
+      }
+      rule.extensions = extensions
+    }
+    "!:apple" => {
+      if @utf8.encode(arg).length() != 8 {
+        raise Invalid(line, "expected eight Apple creator/type bytes")
+      }
+      rule.apple = Some(arg.to_owned())
+    }
     "!:strength" => {
       guard arg.get_char(0) is Some(c) && "+-*/".contains_char(c) else {
         raise Invalid(line, "invalid strength operator")
