@@ -37,6 +37,11 @@ fn read_word(
 }
 
 ///|
+fn middle_endian(data : Bytes, pos : Int32) -> Int64 {
+  (read_word(data, pos, 2, false) << 16) | read_word(data, pos + 2, 2, false)
+}
+
+///|
 fn narrow(x : Int64, size : Int32, unsigned : Bool) -> Int64 {
   if size == 8 {
     return x
@@ -79,8 +84,11 @@ fn Offset::resolve(
   let middle = code == 'm' || code == 'M'
   let big = if middle { false } else { "BSLQI".contains_char(code) != flip }
   let synch = code == 'i' || code == 'I'
-  let raw = read_word(data, pos, size, big, synch~)
-  let n = if middle { ((raw & 65535L) << 16) | (raw >> 16) } else { raw }
+  let n = if middle {
+    middle_endian(data, pos)
+  } else {
+    read_word(data, pos, size, big, synch~)
+  }
   let ptr = narrow(n, size, !self.signed)
   // Exclude huge unsigned quads before adding any displacement.
   if size == 8 && !self.signed && ptr < 0 {
@@ -152,13 +160,11 @@ fn Number::read(
   let size = self.size
   guard size <= data.length() - pos else { return None }
   let finish = pos + size
-  let raw = read_word(
-    data,
-    pos,
-    size,
-    self.big != flip,
-    synch=self.kind == Synch,
-  )
+  let raw = if self.kind is (Middle | MiddleDate) {
+    middle_endian(data, pos)
+  } else {
+    read_word(data, pos, size, self.big != flip, synch=self.kind == Synch)
+  }
   if self.kind == Real {
     let real = if size == 4 {
       @float.Float::reinterpret_from_int(raw.to_int()).to_double()
@@ -205,7 +211,7 @@ fn Number::read(
       )
   }
   guard ok else { return None }
-  let text = if self.kind == Date {
+  let text = if self.kind is (Date | MiddleDate) {
     utc(x)
   } else if self.unsigned {
     bits.to_string()

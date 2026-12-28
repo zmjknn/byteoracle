@@ -81,6 +81,8 @@ fn number(
   let le = head.has_prefix("le")
   let base = if be || le { head[2:] } else { head }
   let (kind, size) : (Scalar, Int32) = match base {
+    "melong" if !be && !le => (Middle, 4)
+    "medate" if !be && !le => (MiddleDate, 4)
     "byte" => (Integer, 1)
     "short" => (Integer, 2)
     "long" => (Integer, 4)

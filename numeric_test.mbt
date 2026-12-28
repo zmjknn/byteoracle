@@ -122,3 +122,20 @@ test "Unix seconds as UTC including negative time and leap day" {
     "2000-02-29T00:00:00Z",
   )
 }
+
+///|
+test "PDP-11 high word first, little-endian bytes within each word" {
+  assert_eq(
+    describe("0 melong 0x12345678 %x\n>&0 byte x %c", b"\x34\x12\x78\x56!"),
+    "12345678 !",
+  )
+  assert_eq(
+    describe("0 umelong >0x7fffffff %u", b"\x00\x80\x00\x00"),
+    "2147483648",
+  )
+  assert_eq(
+    describe("0 medate x %s", b"\x00\x00\x01\x00"),
+    "1970-01-01T00:00:01Z",
+  )
+  assert_eq(describe("0 melong x truncated", b"abc"), "")
+}

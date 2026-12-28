@@ -44,6 +44,8 @@ priv enum Scalar {
   Real
   Date
   Synch
+  Middle
+  MiddleDate
 }
 
 ///|
