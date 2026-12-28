@@ -35,3 +35,21 @@ test "bench 256 competing matches" (b : @bench.T) {
   b.bench(name="best", fn() { b.keep(db.identify(b"A")) })
   b.bench(name="sorted", fn() { b.keep(db.all(b"A")) })
 }
+
+///|
+test "bench mixed misses in a large signature database" (b : @bench.T) {
+  let source = StringBuilder()
+  for i in 0..<1024 {
+    source.write_string("0 string prefix-\{i}- format\{i}\n")
+  }
+  let db = try! @byteoracle.compile(source.to_string())
+  let input = b"prefix-998-end"
+  b.bench(fn() { b.keep(db.identify(input)) })
+}
+
+///|
+test "bench plain text fallback at 64 KiB" (b : @bench.T) {
+  let db = @byteoracle.builtin()
+  let input = b"plain text line\n".repeat(4096)
+  b.bench(fn() { b.keep(db.identify(input)) })
+}
