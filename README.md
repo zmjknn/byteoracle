@@ -123,4 +123,4 @@ moon run examples/identify
 
 引擎及内置规则独立编写，未引入上游实现、Magdir 规则或第三方样本。规则语义参考 [file/file](https://github.com/file/file) 的 [magic(5) 上游手册](https://github.com/file/file/blob/master/doc/magic.man) 和 [Debian 手册](https://manpages.debian.org/testing/libmagic1t64/magic.5.en.html)。[man7 入口](https://man7.org/linux/man-pages/man5/magic.5.html) 在编写时返回 404。
 
-格式依据包括 [PNG 规范](https://www.w3.org/TR/png-3/)、[WebP RIFF 容器](https://developers.google.com/speed/webp/docs/riff_container)、[SQLite 文件头](https://www.sqlite.org/fileformat.html)、[Microsoft PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) 和[常用文件签名表](https://en.wikipedia.org/wiki/List_of_file_signatures)。
+格式依据包括 [MPEG 音频帧头](https://www.datavoyage.com/mpgscript/mpeghdr.htm)、[PNG 规范](https://www.w3.org/TR/png-3/)、[WebP RIFF 容器](https://developers.google.com/speed/webp/docs/riff_container)、[SQLite 文件头](https://www.sqlite.org/fileformat.html)、[Microsoft PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) 和[常用文件签名表](https://en.wikipedia.org/wiki/List_of_file_signatures)。

@@ -81,7 +81,13 @@ pub let signatures : String =
   #|0 string ID3 MP3 audio with ID3
   #|!:mime audio/mpeg
   #|!:ext mp3
-  #|0 ubeshort&0xffe6 0xffe2 MPEG Layer III audio
+  #|# Require the entire frame header and reject reserved version, bit rate,
+  #|# sample rate and emphasis codes before reporting untagged Layer III.
+  #|0 ubeshort&0xffe6 0xffe2
+  #|>1 ubyte&0x18 !0x08
+  #|>>2 ubyte&0xf0 !0xf0
+  #|>>>2 ubyte&0x0c !0x0c
+  #|>>>>3 ubyte&3 !2 MPEG Layer III audio
   #|!:mime audio/mpeg
   #|!:ext mp3
   #|0 string fLaC FLAC audio

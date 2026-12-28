@@ -68,3 +68,21 @@ test "fallback is limited to the built-in database" {
   assert_eq(plus.identify(b"note").unwrap().description, "custom")
   assert_eq(plus.identify(b"plain").unwrap().description, "ASCII text")
 }
+
+///|
+test "Layer III headers reject reserved codes, partial sync and other layers" {
+  let db = @byteoracle.builtin()
+  for sample in [b"\xff\xfb\x90\x64", b"\xff\xf3\x80\x00", b"\xff\xe2\x00\x01"] {
+    assert_eq(db.identify(sample).unwrap().mime, Some("audio/mpeg"))
+    for n in 1..<4 {
+      assert_true(db.identify(sample[:n].to_owned()) is None)
+    }
+  }
+  for
+    sample in [
+      b"\xff\xeb\x90\x64", b"\xff\xfb\xf0\x64", b"\xff\xfb\x9c\x64", b"\xff\xfb\x90\x66",
+      b"\xff\xfd\x90\x64",
+    ] {
+    assert_true(db.identify(sample) is None)
+  }
+}
