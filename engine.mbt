@@ -173,9 +173,9 @@ fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
 }
 
 ///|
-/// All reported top-level matches, descending by strength, then source order.
-pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
-  let hits : Array[Hit] = []
+/// Iterate in source order so clear/default retain their sibling semantics.
+fn Engine::visit(self : Engine, data : Bytes, emit : (Hit) -> Unit) -> Unit {
+  let mut reported = false
   let mut matched = false
   for root in self.roots {
     let r = self.nodes[root]
@@ -188,19 +188,13 @@ pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
     }
     if self.evaluate(root, data) is Some(hit) {
       matched = true
-      hits.push(hit)
+      reported = true
+      emit(hit)
     }
   }
-  hits.sort_by((a, b) => {
-    if a.strength == b.strength {
-      a.line.compare(b.line)
-    } else {
-      b.strength.compare(a.strength)
-    }
-  })
-  if self.text_fallback && hits.is_empty() && plain_text(data) {
+  if self.text_fallback && !reported && plain_text(data) {
     let ascii = data.iter().all(b => b < 128)
-    hits.push({
+    emit({
       description: if ascii {
         "ASCII text"
       } else {
@@ -213,11 +207,32 @@ pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
       line: 0,
     })
   }
+}
+
+///|
+/// All reported top-level matches, descending by strength, then source order.
+pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
+  let hits = []
+  self.visit(data, h => hits.push(h))
+  hits.sort_by((a, b) => {
+    if a.strength == b.strength {
+      a.line.compare(b.line)
+    } else {
+      b.strength.compare(a.strength)
+    }
+  })
   hits
 }
 
 ///|
 /// The strongest reported match, or None when no rule applies.
 pub fn Engine::identify(self : Engine, data : Bytes) -> Hit? {
-  self.all(data).get(0)
+  let mut best : Hit? = None
+  self.visit(data, hit => {
+    if best is Some(prev) && prev.strength >= hit.strength {
+      return
+    }
+    best = Some(hit)
+  })
+  best
 }

@@ -249,3 +249,22 @@ test "scale, mask and align indirect pointers before applying the base" {
     assert_true(invalid)
   }
 }
+
+///|
+test "one-pass best match agrees with sorted continuation results" {
+  let source = StringBuilder()
+  for i in 0..<200 {
+    source.write_string("0 ubyte >\{i} rule\{i}\n!:strength + \{i%19}\n")
+  }
+  source.write_string("0 default x low\n0 clear x\n0 default x reset")
+  let db = @byteoracle.compile(source.to_string())
+  for n in [0, 1, 18, 19, 63, 128, 200, 255] {
+    let input = Bytes::from_array([n.to_byte()])
+    assert_eq(db.identify(input), db.all(input).get(0))
+  }
+  assert_eq(db.identify(b"\xff").unwrap().description, "rule18")
+  let builtin_db = @byteoracle.builtin()
+  for input in [b"", b"ascii", b"ID3", b"\x00\x01"] {
+    assert_eq(builtin_db.identify(input), builtin_db.all(input).get(0))
+  }
+}
