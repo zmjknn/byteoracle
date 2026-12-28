@@ -22,7 +22,8 @@ pub struct Hit {
 struct Engine {
   source : String
   nodes : Array[Rule]
-  roots : Array[Int32]
+  source_order : Array[Int32]?
+  ranked : Array[Int32]
   names : Map[String, Int32]
   text_fallback : Bool
 }
@@ -93,6 +94,7 @@ priv struct Rule {
   kind : Test
   op : Char
   message : String
+  formatted : Bool
   children : Array[Int32]
   mut mime : String?
   mut extensions : Array[String]

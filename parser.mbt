@@ -202,6 +202,7 @@ fn parse_rule(s : StringView, line : Int32) -> Rule raise RuleError {
     kind,
     op,
     message: message.to_owned(),
+    formatted: message.contains("%"),
     line,
     children: [],
     mime: None,

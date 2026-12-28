@@ -56,7 +56,25 @@ fn build(source : String, text_fallback : Bool) -> Engine raise RuleError {
     }
     path.push(id)
   }
-  let engine = { source, nodes, names, roots, text_fallback, }
+  // Resolve annotations first. The node ID is also the source order, so
+  // ties do not depend on the sort implementation of a particular backend.
+  let ranked = roots.filter(id => !(nodes[id].kind is Clear))
+  ranked.sort_by((a, b) => {
+    let order = nodes[b].score().compare(nodes[a].score())
+    if order == 0 {
+      a.compare(b)
+    } else {
+      order
+    }
+  })
+  // Only top-level defaults observe sibling state. Other databases can
+  // reuse the ranked list for both single and multiple results.
+  let source_order = if roots.any(id => nodes[id].kind is Fallback) {
+    Some(roots)
+  } else {
+    None
+  }
+  let engine = { source, nodes, names, source_order, ranked, text_fallback, }
   engine.validate()
   engine
 }

@@ -168,6 +168,7 @@ fn Number::read(
   pos : Int32,
   flip : Bool,
   op : Char,
+  formatted : Bool,
 ) -> Value? {
   let size = self.size
   guard size <= data.length() - pos else { return None }
@@ -189,7 +190,9 @@ fn Number::read(
       relation(real.compare(self.real), op)
     }
     return if ok {
-      Some(value(finish, real~, text=real.to_string()))
+      Some(
+        value(finish, real~, text=if formatted { real.to_string() } else { "" }),
+      )
     } else {
       None
     }
@@ -223,6 +226,9 @@ fn Number::read(
       )
   }
   guard ok else { return None }
+  if !formatted {
+    return Some(value(finish))
+  }
   let text = if self.kind is (Date | MiddleDate) {
     utc(x)
   } else if self.unsigned {

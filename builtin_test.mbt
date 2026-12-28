@@ -105,3 +105,17 @@ test "archive version and block size discriminators" {
     assert_true(db.identify(bytes) is None)
   }
 }
+
+///|
+test "text classification scans beyond a long ASCII prefix" {
+  let db = @byteoracle.builtin()
+  let prefix = b"plain text line\n".repeat(4096)
+  assert_eq(db.identify(prefix).unwrap().description, "ASCII text")
+  assert_eq(
+    db.identify(prefix + b"\xe4\xb8\xad").unwrap().description,
+    "UTF-8 text",
+  )
+  for suffix in [b"\xff", b"\x7f", b"\x00", b"\xf0\x9f"] {
+    assert_true(db.identify(prefix + suffix) is None)
+  }
+}

@@ -43,6 +43,20 @@ priv struct Output {
 }
 
 ///|
+fn Rule::description(self : Rule, v : Value) -> String {
+  let msg = if self.message.has_prefix("\\b") {
+    self.message[2:].to_owned()
+  } else {
+    self.message
+  }
+  if self.formatted {
+    render(msg, v)
+  } else {
+    msg
+  }
+}
+
+///|
 fn Output::emit(self : Output, rule : Rule, v : Value) -> Unit {
   if rule.children.is_empty() && !(rule.kind is Clear) {
     self.leaf = true
@@ -59,19 +73,11 @@ fn Output::emit(self : Output, rule : Rule, v : Value) -> Unit {
   if rule.message.is_empty() {
     return
   }
-  let tight = rule.message.has_prefix("\\b")
-  let msg = render(
-    if tight {
-      rule.message[2:].to_owned()
-    } else {
-      rule.message
-    },
-    v,
-  )
+  let msg = rule.description(v)
   if msg.is_empty() {
     return
   }
-  if !tight && !self.message.is_empty() {
+  if !self.message.is_empty() && !rule.message.has_prefix("\\b") {
     self.message.write_char(' ')
   }
   self.message.write_string(msg)
@@ -99,6 +105,31 @@ fn accept(
 }
 
 ///|
+/// Test one data field before allocating continuation or output state.
+fn Rule::probe(
+  self : Rule,
+  data : Bytes,
+  pos : Int32,
+  flip : Bool,
+  trace : Array[Evidence]?,
+) -> Value? {
+  let result = match self.kind {
+    Numeric(n) => n.read(data, pos, flip, self.op, self.formatted)
+    Text(p) => p.read(data, pos, flip, self.op, self.formatted)
+    Fallback | Clear => return Some(value(pos))
+    Name(_) | Use(_, _) => return None
+  }
+  if result is Some(v) && trace is Some(steps) {
+    steps.push({
+      line: self.line,
+      start: v.located.unwrap_or(pos),
+      end: v.finish,
+    })
+  }
+  result
+}
+
+///|
 /// Iterative depth-first traversal keeps deep continuation trees off the
 /// host stack. A named group returns to the caller before its continuations.
 fn Engine::evaluate(
@@ -107,6 +138,27 @@ fn Engine::evaluate(
   data : Bytes,
   trace~ : Array[Evidence]? = None,
 ) -> Hit? {
+  let rule = self.nodes[root]
+  // A top-level use needs the same return frame as a nested call.
+  let initial = if rule.kind is Use(_, _) {
+    None
+  } else {
+    guard rule.offset.resolve(data, 0, 0, false) is Some(pos) else {
+      return None
+    }
+    guard rule.probe(data, pos, false, trace) is Some(v) else { return None }
+    if rule.children.is_empty() {
+      return Some({
+        description: rule.description(v),
+        mime: rule.mime,
+        extensions: rule.extensions.copy(),
+        apple: rule.apple,
+        strength: rule.score(),
+        line: rule.line,
+      })
+    }
+    Some(v)
+  }
   let first = frame([root], 0, 0, false)
   let stack = [first]
   let out : Output = {
@@ -115,6 +167,10 @@ fn Engine::evaluate(
     mime: None,
     extensions: [],
     apple: None,
+  }
+  if initial is Some(v) {
+    first.next = 1
+    accept(stack, first, out, rule, v)
   }
   while !stack.is_empty() {
     let f = stack[stack.length() - 1]
@@ -133,33 +189,20 @@ fn Engine::evaluate(
     guard r.offset.resolve(data, f.base, f.prev, f.flip) is Some(pos) else {
       continue
     }
-    let result = match r.kind {
-      Name(_) => None
-      Use(label, invert) => {
-        let idx = self.names[label]
-        stack.push(
-          frame(
-            self.nodes[idx].children,
-            pos,
-            pos,
-            f.flip != invert,
-            caller=Some(r),
-          ),
-        )
-        continue
-      }
-      Fallback | Clear => Some(value(pos))
-      Numeric(n) => n.read(data, pos, f.flip, r.op)
-      Text(p) => p.read(data, pos, f.flip, r.op)
+    if r.kind is Use(label, invert) {
+      let idx = self.names[label]
+      stack.push(
+        frame(
+          self.nodes[idx].children,
+          pos,
+          pos,
+          f.flip != invert,
+          caller=Some(r),
+        ),
+      )
+      continue
     }
-    if result is Some(v) {
-      if trace is Some(steps) && r.kind is (Numeric(_) | Text(_)) {
-        steps.push({
-          line: r.line,
-          start: v.located.unwrap_or(pos),
-          end: v.finish,
-        })
-      }
+    if r.probe(data, pos, f.flip, trace) is Some(v) {
       accept(stack, f, out, r, v)
     }
   }
@@ -173,7 +216,6 @@ fn Engine::evaluate(
     ) else {
     return None
   }
-  let rule = self.nodes[root]
   Some({
     description: out.message.to_string(),
     mime: out.mime,
@@ -185,83 +227,91 @@ fn Engine::evaluate(
 }
 
 ///|
-/// Iterate in source order so clear/default retain their sibling semantics.
-fn Engine::visit(self : Engine, data : Bytes, emit : (Hit) -> Unit) -> Unit {
-  let mut reported = false
-  let mut matched = false
-  for root in self.roots {
-    let r = self.nodes[root]
-    if r.kind is Clear {
-      matched = false
-      continue
-    }
-    if r.kind is Fallback && matched {
-      continue
-    }
-    if self.evaluate(root, data) is Some(hit) {
-      matched = true
-      reported = true
-      emit(hit)
-    }
+/// The fallback is shared by all lookup modes and only runs after a miss.
+fn Engine::fallback(self : Engine, data : Bytes) -> Hit? {
+  guard self.text_fallback && text_description(data) is Some(description) else {
+    return None
   }
-  if self.text_fallback && !reported && plain_text(data) {
-    let ascii = data.iter().all(b => b < 128)
-    emit({
-      description: if ascii {
-        "ASCII text"
-      } else {
-        "UTF-8 text"
-      },
-      mime: Some("text/plain"),
-      extensions: ["txt"],
-      apple: None,
-      strength: 1,
-      line: 0,
-    })
-  }
+  Some({
+    description,
+    mime: Some("text/plain"),
+    extensions: ["txt"],
+    apple: None,
+    strength: 1,
+    line: 0,
+  })
 }
 
 ///|
 /// All reported top-level matches, descending by strength, then source order.
 pub fn Engine::all(self : Engine, data : Bytes) -> Array[Hit] {
-  let hits = []
-  self.visit(data, h => hits.push(h))
-  hits.sort_by((a, b) => {
-    if a.strength == b.strength {
-      a.line.compare(b.line)
-    } else {
-      b.strength.compare(a.strength)
+  let hits : Array[Hit] = []
+  if self.source_order is Some(roots) {
+    // A clear can enable another default, so more than one default can
+    // be present in the complete result.
+    let mut matched = false
+    for root in roots {
+      let rule = self.nodes[root]
+      if rule.kind is Clear {
+        matched = false
+        continue
+      }
+      if rule.kind is Fallback && matched {
+        continue
+      }
+      if self.evaluate(root, data) is Some(hit) {
+        matched = true
+        hits.push(hit)
+      }
     }
-  })
+    hits.sort_by((a, b) => {
+      if a.strength == b.strength {
+        a.line.compare(b.line)
+      } else {
+        b.strength.compare(a.strength)
+      }
+    })
+  } else {
+    for root in self.ranked {
+      if self.evaluate(root, data) is Some(hit) {
+        hits.push(hit)
+      }
+    }
+  }
+  if hits.is_empty() && self.fallback(data) is Some(hit) {
+    hits.push(hit)
+  }
   hits
+}
+
+///|
+/// Ordinary roots have positive scores and never depend on previous roots.
+/// A default scores zero, so it can only win if every ordinary root failed.
+/// In that case the first successful default in source order is eligible.
+/// Nested continuations always keep their original sibling order.
+fn Engine::best(self : Engine, data : Bytes, trace : Array[Evidence]?) -> Hit? {
+  for root in self.ranked {
+    if self.evaluate(root, data, trace~) is Some(hit) {
+      return Some(hit)
+    }
+    // A silent container may match but fail its inner discriminator.
+    if trace is Some(steps) {
+      steps.clear()
+    }
+  }
+  self.fallback(data)
 }
 
 ///|
 /// The strongest reported match, or None when no rule applies.
 pub fn Engine::identify(self : Engine, data : Bytes) -> Hit? {
-  let mut best : Hit? = None
-  self.visit(data, hit => {
-    if best is Some(prev) && prev.strength >= hit.strength {
-      return
-    }
-    best = Some(hit)
-  })
-  best
+  self.best(data, None)
 }
 
 ///|
-/// Explain the best hit by replaying only the winning rule with tracing.
-/// Text fallback and control instructions have no byte tests to report.
+/// Explain the best hit, preserving only the successful branch's reads.
 pub fn Engine::explain(self : Engine, data : Bytes) -> Explanation? {
-  guard self.identify(data) is Some(hit) else { return None }
   let evidence = []
-  if hit.line != 0 {
-    for root in self.roots {
-      if self.nodes[root].line == hit.line {
-        ignore(self.evaluate(root, data, trace=Some(evidence)))
-        break
-      }
-    }
-  }
+  guard self.best(data, Some(evidence)) is Some(hit) else { return None }
   Some({ hit, evidence, })
 }

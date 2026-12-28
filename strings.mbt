@@ -4,19 +4,28 @@ fn space(n : Int32) -> Bool {
 }
 
 ///|
-fn plain_text(data : Bytes) -> Bool {
+/// ASCII needs just one pass and no decoded string. Non-ASCII input must
+/// still pass the standard UTF-8 decoder before it can be labelled text.
+fn text_description(data : Bytes) -> String? {
   if data.is_empty() {
-    return false
+    return None
   }
+  let mut ascii = true
   for b in data {
     if (b < 32 && !space(b.to_int())) || b == 127 {
-      return false
+      return None
+    }
+    if b >= 128 {
+      ascii = false
     }
   }
-  ignore(@utf8.decode(data)) catch {
-    _ => return false
+  if ascii {
+    return Some("ASCII text")
   }
-  true
+  ignore(@utf8.decode(data)) catch {
+    _ => return None
+  }
+  Some("UTF-8 text")
 }
 
 ///|
@@ -99,9 +108,20 @@ fn Pattern::read(
   pos : Int32,
   flip : Bool,
   op : Char,
+  formatted : Bool,
 ) -> Value? {
   guard pos < data.length() else { return None }
-  if self.flags.contains("t") && !plain_text(data) {
+  if op == '=' && self.encoding is Literal(_) && self.flags.is_empty() {
+    guard data[pos:].has_prefix(self.bytes) else { return None }
+    let finish = pos + self.bytes.length()
+    return Some(
+      value(
+        finish,
+        text=if formatted { @utf8.decode_lossy(self.bytes) } else { "" },
+      ),
+    )
+  }
+  if self.flags.contains("t") && text_description(data) is None {
     return None
   }
   let mut start = pos
@@ -171,6 +191,10 @@ fn Pattern::read(
     end = next
     finish = if self.encoding is Pascal(_, _, _) { limit } else { end }
   }
+  let located = if self.encoding is Search(_) { Some(start) } else { None }
+  if !formatted {
+    return Some(value(finish, located~))
+  }
   let raw = if stride == 2 {
     @utf16.decode_lossy(
       data[start:end],
@@ -182,7 +206,7 @@ fn Pattern::read(
   Some(
     value(
       finish,
-      located=if self.encoding is Search(_) { Some(start) } else { None },
+      located~,
       text=if self.flags.contains("T") { raw.trim().to_owned() } else { raw },
     ),
   )

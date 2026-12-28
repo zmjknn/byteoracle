@@ -296,3 +296,85 @@ test "explain records only the winning branch and resolved byte ranges" {
     [(0, 2), (64, 68)],
   )
 }
+
+///|
+test "ranked lookup agrees with source-order traversal across resets, ties and use" {
+  let src =
+    #|0 default x before
+    #|0 string A first
+    #|0 clear x
+    #|0 byte =65 second
+    #|0 default x between
+    #|0 string AB
+    #|>2 byte =33 specific
+    #|0 clear x
+    #|0 default x after
+    #|1 use tag
+    #|!:strength + 80
+    #|0 name tag
+    #|>0 string Z named
+  let db = @byteoracle.compile(src)
+  for data in [b"", b"A", b"AB", b"AB!", b"AZ", b"Z", b"ZZ"] {
+    let hits = db.all(data)
+    assert_eq(db.identify(data), hits.get(0))
+    assert_eq(db.explain(data).unwrap().hit, hits[0])
+  }
+  assert_eq(db.identify(b"AB").unwrap().description, "first")
+  assert_eq(db.identify(b"AZ").unwrap().description, "named")
+  assert_eq(db.all(b"").map(h => h.description), ["before", "between", "after"])
+}
+
+///|
+test "failed silent containers leave no evidence in the winning trace" {
+  let db = @byteoracle.compile(
+    "0 string RIFF\n>8 string WAVE wave\n0 string RI generic",
+  )
+  let report = db.explain(b"RIFF----WEBP").unwrap()
+  assert_eq(report.evidence.map(e => (e.line, e.start, e.end)), [(3, 0, 2)])
+  let text = @byteoracle.builtin().explain(b"RIFF----????").unwrap()
+  assert_eq(text.hit.line, 0)
+  assert_true(text.evidence.is_empty())
+}
+
+///|
+test "ranked results equal the source-order path for all byte values" {
+  let rules =
+    #|0 byte x base %d
+    #|0 ubyte >127 high %u
+    #|!:strength + 100
+    #|0 byte &1 odd
+    #|0 byte ^2 bit
+    #|0 string \xff \bhex
+    #|!:ext ff
+    #|0 string/c a char %s
+    #|0 search/4 AB marker
+    #|0 use group
+    #|0 name group
+    #|>0 byte&15 5 low
+    #|>&0 byte 66 tail
+  let db = @byteoracle.compile(rules)
+  // Suppressed by the first wildcard, but forces default-aware source order.
+  let sequential = db.append("0 default x unreachable")
+  for n in 0..<256 {
+    let sample = Bytes::from_array([n.to_byte(), 66, 65, 66])
+    let expected = sequential.all(sample)
+    assert_eq(db.all(sample), expected)
+    assert_eq(db.identify(sample), expected.get(0))
+    assert_eq(db.explain(sample).unwrap().hit, expected[0])
+  }
+}
+
+///|
+test "standalone and nested rules render the same fields" {
+  for
+    rule in [
+      "0 string ABC \\b%s!", "0 string ABC \\bstatic", "0 byte x \\b%02X", "0 byte x %%",
+    ] {
+    let single = @byteoracle.compile(rule + "\n!:ext bin/raw")
+    let nested = @byteoracle.compile("0 byte x\n>" + rule + "\n!:ext bin/raw")
+    let h = single.identify(b"ABC").unwrap()
+    assert_eq(h.description, nested.identify(b"ABC").unwrap().description)
+    h.extensions[0] = "modified"
+    assert_eq(single.identify(b"ABC").unwrap().extensions, ["bin", "raw"])
+  }
+}
