@@ -116,6 +116,8 @@ moon test --target all --release
 moon run examples/identify
 ```
 
+运行 `moon bench --target native --release` 可分别测量内置库编译、四份样本的批量识别、64 KiB 边界搜索和 256 条规则同时命中的开销。除编译基准外，样本生成和规则编译均在计时区间外。`best` 与 `sorted` 使用相同输入，分别测量最佳匹配与全部排序结果。
+
 [对照测试](oracle_test.mbt) 保存了用 `file` 5.48 的 `file -m cases` 与 `file --mime-type -m cases` 实测的五组描述和 MIME。复核时将规则字符串逐行去掉 MoonBit 的 `#|` 前缀保存为 `cases`，按测试中各个 `Bytes` 字面量写出原始样本，再将样本路径传给上述命令。常规测试直接使用固化的期望值，无需安装 `file`。
 
 ## 许可与参考

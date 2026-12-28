@@ -5,3 +5,7 @@ import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/float",
 }
+
+import {
+  "moonbitlang/core/bench",
+} for "test"
