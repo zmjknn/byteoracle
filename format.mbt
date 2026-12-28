@@ -120,6 +120,30 @@ fn decimal(v : Double, general : Bool, precision : Int32) -> String {
 }
 
 ///|
+// Limit %s by UTF-8 byte count without returning a partial code point.
+fn text_prefix(s : String, limit : Int32) -> String {
+  let out = StringBuilder()
+  let mut left = limit
+  for c in s {
+    let n = c.to_int()
+    left -= if n < 128 {
+      1
+    } else if n < 2048 {
+      2
+    } else if n < 65536 {
+      3
+    } else {
+      4
+    }
+    if left < 0 {
+      break
+    }
+    out.write_char(c)
+  }
+  out.to_string()
+}
+
+///|
 fn render(message : String, v : Value) -> String {
   if !message.contains("%") {
     return message
@@ -142,7 +166,8 @@ fn render(message : String, v : Value) -> String {
       i += 1
     }
     let mut precision = 6
-    if i < a.length() && a[i] == '.' {
+    let precise = i < a.length() && a[i] == '.'
+    if precise {
       i += 1
       precision = 0
       while i < a.length() && digit(a[i]) < 10 {
@@ -160,7 +185,7 @@ fn render(message : String, v : Value) -> String {
     }
     let s = match a[i] {
       '%' => "%"
-      's' => v.text
+      's' => if precise { text_prefix(v.text, precision) } else { v.text }
       'd' | 'i' => v.signed.to_string()
       'u' => v.bits.to_string()
       'o' => v.bits.to_string(radix=8)
@@ -169,7 +194,16 @@ fn render(message : String, v : Value) -> String {
       'c' => String::from_array([v.bits.to_byte().to_char()])
       _ => decimal(v.real, a[i] == 'g', precision)
     }
-    out.write_string(pad(s, width, zero))
+    if precise && "diuxXo".contains_char(a[i]) {
+      let digits = if precision == 0 && s == "0" {
+        ""
+      } else {
+        pad(s, precision + (if s.has_prefix("-") { 1 } else { 0 }), true)
+      }
+      out.write_string(pad(digits, width, false))
+    } else {
+      out.write_string(pad(s, width, zero))
+    }
     i += 1
   }
   out.to_string()

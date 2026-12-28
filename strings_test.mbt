@@ -112,3 +112,13 @@ test "full-word modifier checks the end without consuming the delimiter" {
   assert_eq(describe("0 pstring/f cat yes", b"\x03cats"), "yes")
   assert_eq(describe("0 bestring16/f cat no", b"\x00c\x00a\x00t\x00s"), "")
 }
+
+///|
+test "string precision clips the message at a UTF-8 boundary, not the cursor" {
+  assert_eq(
+    describe(
+      "0 string x [%.2s][%.3s][%.6s][%.7s]\n>&0 byte x %d", b"\xe4\xb8\xad\xf0\x9f\x98\x80x\x00",
+    ),
+    "[][中][中][中😀] 0",
+  )
+}

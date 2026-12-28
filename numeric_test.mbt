@@ -139,3 +139,13 @@ test "PDP-11 high word first, little-endian bytes within each word" {
   )
   assert_eq(describe("0 melong x truncated", b"abc"), "")
 }
+
+///|
+test "integer precision excludes sign and overrides zero field padding" {
+  assert_eq(describe("0 byte x [%06.3d]", b"\xfe"), "[  -002]")
+  assert_eq(
+    describe("0 byte x %.3u %.4x %.4X %.4o", b"\x0f"),
+    "015 000f 000F 0017",
+  )
+  assert_eq(describe("0 byte x [%.0d][%.0x]", b"\x00"), "[][]")
+}
