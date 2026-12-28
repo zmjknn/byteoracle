@@ -48,6 +48,21 @@ pub let signatures : String =
   #|0 string 7z\xbc\xaf\x27\x1c 7-Zip archive
   #|!:mime application/x-7z-compressed
   #|!:ext 7z
+  #|0 string Rar!\x1a\x07
+  #|>&0 byte 0 RAR 1.5-4.x archive
+  #|!:mime application/vnd.rar
+  #|!:ext rar
+  #|>&0 string \x01\0 RAR 5 archive
+  #|!:mime application/vnd.rar
+  #|!:ext rar
+  #|0 string BZh
+  #|>&0 byte >48
+  #|>>3 byte <58 bzip2 stream (block size %c00 kB)
+  #|!:mime application/x-bzip2
+  #|!:ext bz2
+  #|0 string \x04\x22\x4d\x18 LZ4 frame
+  #|!:mime application/x-lz4
+  #|!:ext lz4
   #|257 string ustar TAR archive
   #|!:mime application/x-tar
   #|!:ext tar

@@ -18,6 +18,10 @@ test "signature corpus and every truncated prefix" {
       (b"\x1f\x8b\x08", "application/gzip"),
       (b"\x28\xb5\x2f\xfd", "application/zstd"),
       (tar, "application/x-tar"),
+      (b"Rar!\x1a\x07\x00", "application/vnd.rar"),
+      (b"Rar!\x1a\x07\x01\x00", "application/vnd.rar"),
+      (b"BZh9", "application/x-bzip2"),
+      (b"\x04\x22\x4d\x18", "application/x-lz4"),
       (b"\xfd7zXZ\x00", "application/x-xz"),
       (b"7z\xbc\xaf\x27\x1c", "application/x-7z-compressed"),
       (b"\x7fELF\x02", "application/x-elf"),
@@ -84,5 +88,20 @@ test "Layer III headers reject reserved codes, partial sync and other layers" {
       b"\xff\xfd\x90\x64",
     ] {
     assert_true(db.identify(sample) is None)
+  }
+}
+
+///|
+test "archive version and block size discriminators" {
+  let db = @byteoracle.builtin()
+  assert_eq(
+    db.identify(b"BZh1").unwrap().description,
+    "bzip2 stream (block size 100 kB)",
+  )
+  for bytes in [b"BZh0", b"BZh:", b"BZh", b"BZhA"] {
+    assert_eq(db.identify(bytes).unwrap().mime, Some("text/plain"))
+  }
+  for bytes in [b"Rar!\x1a\x07", b"Rar!\x1a\x07\x01", b"Rar!\x1a\x07\x02\x00"] {
+    assert_true(db.identify(bytes) is None)
   }
 }

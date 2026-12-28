@@ -104,7 +104,7 @@ fn read_log() -> String? raise @byteoracle.RuleError {
 
 ## 格式覆盖与验证
 
-内置图片、归档、文档、音视频、可执行文件、数据库和文本特征，包括 PNG、JPEG、GIF、WebP、PDF、ZIP、gzip、Zstandard、TAR、XZ、7-Zip、ELF、Mach-O、PE、WASM、SQLite、ID3/MP3、WAVE、AVI、FLAC、Ogg、MP4、AVIF、HEIC、QuickTime 以及 UTF-8/16/32 BOM。PE 需要从 `0x3c` 定位到 `PE\0\0`，单独的 `MZ` 不足以命中。
+内置图片、归档、文档、音视频、可执行文件、数据库和文本特征，包括 PNG、JPEG、GIF、WebP、PDF、ZIP、gzip、Zstandard、TAR、XZ、7-Zip、RAR、bzip2、LZ4、ELF、Mach-O、PE、WASM、SQLite、ID3/MP3、WAVE、AVI、FLAC、Ogg、MP4、AVIF、HEIC、QuickTime 以及 UTF-8/16/32 BOM。PE 需要从 `0x3c` 定位到 `PE\0\0`，单独的 `MZ` 不足以命中。
 
 ```sh
 moon fmt --check
