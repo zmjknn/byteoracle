@@ -78,6 +78,17 @@ fn compare_at(
     i += stride
     p += stride
   }
+  if cmp == 0 && flags.contains("f") {
+    if limit - p < stride && p < limit {
+      return None
+    }
+    if p < limit {
+      let next = unit_at(data, p, stride, big)
+      if next != 0 && !space(next) {
+        cmp = 1
+      }
+    }
+  }
   Some((cmp, p))
 }
 
@@ -186,7 +197,7 @@ fn Pattern::search(
   op : Char,
 ) -> (Int32, Int32)? {
   let relation_op = if op == '!' { '=' } else { op }
-  if relation_op == '=' && !self.flags.contains_any(chars="cCbBwW") {
+  if relation_op == '=' && !self.flags.contains_any(chars="cCbBwWf") {
     return data[start:limit]
       .find(self.bytes)
       .map(i => (start + i, start + i + self.bytes.length()))
@@ -194,7 +205,12 @@ fn Pattern::search(
   for cursor in start..<limit {
     if compare_at(data, cursor, limit, self.bytes, 1, false, self.flags)
       is Some((cmp, next)) &&
-      relation(cmp, relation_op) {
+      relation(cmp, relation_op) &&
+      !(self.flags.contains("f") &&
+      next == limit &&
+      limit < data.length() &&
+      data[limit] != 0 &&
+      !space(data[limit].to_int())) {
       return Some((cursor, next))
     }
   }

@@ -44,7 +44,7 @@ fn pattern(
         raise Invalid(line, "conflicting length prefixes")
       }
       prefix = Some(c)
-    } else if !"bBcCtTwW".contains_char(c) && !(base == "pstring" && c == 'J') {
+    } else if !"bBcCtTwWf".contains_char(c) && !(base == "pstring" && c == 'J') {
       raise Invalid(line, "invalid string modifier \{c}")
     }
   }

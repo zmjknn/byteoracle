@@ -94,3 +94,21 @@ test "string width limits wildcard reads while literal tests keep their full pat
     assert_true(bad)
   }
 }
+
+///|
+/// file 5.48 accepts an exact token or whitespace after it, not punctuation.
+test "full-word modifier checks the end without consuming the delimiter" {
+  for suffix in [b"", b" ", b"\x00", b"\n"] {
+    assert_eq(describe("0 string/f cat yes", b"cat" + suffix), "yes")
+  }
+  for suffix in [b"!", b"s", b"_", b"3", b"."] {
+    assert_eq(describe("0 string/f cat yes", b"cat" + suffix), "")
+  }
+  assert_eq(
+    describe("0 search/8/cf cat %s\n>&0 byte x %d", b"cats CAT\t"),
+    "CAT 9",
+  )
+  assert_eq(describe("0 search/3/f cat no", b"cats"), "")
+  assert_eq(describe("0 pstring/f cat yes", b"\x03cats"), "yes")
+  assert_eq(describe("0 bestring16/f cat no", b"\x00c\x00a\x00t\x00s"), "")
+}
