@@ -268,3 +268,31 @@ test "one-pass best match agrees with sorted continuation results" {
     assert_eq(builtin_db.identify(input), builtin_db.all(input).get(0))
   }
 }
+
+///|
+test "explain records only the winning branch and resolved byte ranges" {
+  let src =
+    #|0 string A weaker
+    #|0 string AB outer
+    #|>2 use entry
+    #|>0 byte 0 ignored
+    #|0 name entry
+    #|>0 search/6 CD located
+    #|>>&0 byte x %d
+  let db = @byteoracle.compile(src)
+  let report = db.explain(b"AB--CD\x07").unwrap()
+  assert_eq(report.hit.description, "outer located 7")
+  assert_eq(report.evidence.map(e => (e.line, e.start, e.end)), [
+    (2, 0, 2),
+    (6, 4, 6),
+    (7, 6, 7),
+  ])
+  assert_true(db.explain(b"") is None)
+  let builtin_db = @byteoracle.builtin()
+  assert_true(builtin_db.explain(b"hello").unwrap().evidence.is_empty())
+  let pe = b"MZ" + b"\x00".repeat(58) + b"\x40\x00\x00\x00PE\x00\x00"
+  assert_eq(
+    builtin_db.explain(pe).unwrap().evidence.map(e => (e.start, e.end)),
+    [(0, 2), (64, 68)],
+  )
+}

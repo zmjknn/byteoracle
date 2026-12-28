@@ -1,6 +1,7 @@
 ///|
 /// A successful read records the exclusive end used by & offsets.
 priv struct Value {
+  located : Int32?
   finish : Int32
   signed : Int64
   bits : UInt64
@@ -11,12 +12,13 @@ priv struct Value {
 ///|
 fn value(
   finish : Int32,
+  located~ : Int32? = None,
   text~ : String = "",
   signed~ : Int64 = 0L,
   bits~ : UInt64 = 0UL,
   real~ : Double = 0.0,
 ) -> Value {
-  { finish, text, signed, bits, real, }
+  { finish, text, signed, bits, real, located, }
 }
 
 ///|

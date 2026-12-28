@@ -182,6 +182,7 @@ fn Pattern::read(
   Some(
     value(
       finish,
+      located=if self.encoding is Search(_) { Some(start) } else { None },
       text=if self.flags.contains("T") { raw.trim().to_owned() } else { raw },
     ),
   )

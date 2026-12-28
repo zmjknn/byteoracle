@@ -101,7 +101,12 @@ fn accept(
 ///|
 /// Iterative depth-first traversal keeps deep continuation trees off the
 /// host stack. A named group returns to the caller before its continuations.
-fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
+fn Engine::evaluate(
+  self : Engine,
+  root : Int32,
+  data : Bytes,
+  trace~ : Array[Evidence]? = None,
+) -> Hit? {
   let first = frame([root], 0, 0, false)
   let stack = [first]
   let out : Output = {
@@ -148,6 +153,13 @@ fn Engine::evaluate(self : Engine, root : Int32, data : Bytes) -> Hit? {
       Text(p) => p.read(data, pos, f.flip, r.op)
     }
     if result is Some(v) {
+      if trace is Some(steps) && r.kind is (Numeric(_) | Text(_)) {
+        steps.push({
+          line: r.line,
+          start: v.located.unwrap_or(pos),
+          end: v.finish,
+        })
+      }
       accept(stack, f, out, r, v)
     }
   }
@@ -235,4 +247,21 @@ pub fn Engine::identify(self : Engine, data : Bytes) -> Hit? {
     best = Some(hit)
   })
   best
+}
+
+///|
+/// Explain the best hit by replaying only the winning rule with tracing.
+/// Text fallback and control instructions have no byte tests to report.
+pub fn Engine::explain(self : Engine, data : Bytes) -> Explanation? {
+  guard self.identify(data) is Some(hit) else { return None }
+  let evidence = []
+  if hit.line != 0 {
+    for root in self.roots {
+      if self.nodes[root].line == hit.line {
+        ignore(self.evaluate(root, data, trace=Some(evidence)))
+        break
+      }
+    }
+  }
+  Some({ hit, evidence, })
 }

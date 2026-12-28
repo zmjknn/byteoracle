@@ -99,3 +99,20 @@ priv struct Rule {
   mut apple : String?
   mut factor : (Char, Int32)?
 }
+
+///|
+/// One successful data test. The byte interval is [start, end).
+#derive(Debug, Eq)
+pub struct Evidence {
+  line : Int32
+  start : Int32
+  end : Int32
+}
+
+///|
+/// A winning match and its supporting reads in evaluation order.
+#derive(Debug, Eq)
+pub struct Explanation {
+  hit : Hit
+  evidence : Array[Evidence]
+}

@@ -52,6 +52,7 @@ fn read_log() -> String? raise @byteoracle.RuleError {
 | `compile(source)` | 只编译给定规则，不添加任何推断。语法或引用错误抛出 `Invalid(行号, 原因)` |
 | `db.append(extra)` | 合并后重新编译，返回新引擎，原引擎保持不变。行号按合并后的文本计算 |
 | `db.identify(data)` | 返回 `Hit?`。无匹配时为 `None` |
+| `db.explain(data)` | 返回最强匹配及其证据。每条证据给出规则行号和字节区间 `[start, end)`，可用于高亮文件头。搜索使用实际命中位置，否定搜索记录已检查的窗口。控制指令和纯文本兜底不产生证据 |
 | `db.all(data)` | 对应 continue 模式，按强度降序返回所有顶层命中，同分按源文件顺序 |
 | `signatures` | 可直接查看或组合的内置规则文本，`compile(signatures)` 不附加纯文本兜底 |
 

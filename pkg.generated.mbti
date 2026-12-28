@@ -22,7 +22,21 @@ pub(all) suberror RuleError {
 type Engine
 pub fn Engine::all(Self, Bytes) -> Array[Hit]
 pub fn Engine::append(Self, String) -> Self raise RuleError
+pub fn Engine::explain(Self, Bytes) -> Explanation?
 pub fn Engine::identify(Self, Bytes) -> Hit?
+
+#derive(Eq, @debug.Debug)
+pub struct Evidence {
+  line : Int32
+  start : Int32
+  end : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Explanation {
+  hit : Hit
+  evidence : Array[Evidence]
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Hit {
